@@ -17,7 +17,8 @@ export default function Home() {
   const [style, setStyle] = useState("flowfield");
   const [complexity, setComplexity] = useState(50);
   const [speed, setSpeed] = useState(5);
-  const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [uploadedImages, setUploadedImages] = useState<HTMLImageElement[]>([]);
+  const imageRefsRef = useRef<HTMLImageElement[]>([]);
   const animationFrameRef = useRef<number | undefined>(undefined);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { artworks, saveArtwork, deleteArtwork, exportAsJSON } = useGallery();
@@ -174,13 +175,22 @@ export default function Home() {
           ctx.translate(x, y);
           ctx.rotate(rotation);
 
-          // Gradiente para os quadrados
-          const grad = ctx.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
-          grad.addColorStop(0, "#D4A574");
-          grad.addColorStop(0.5, "#C4915C");
-          grad.addColorStop(1, "#A4692C");
-          ctx.fillStyle = grad;
-          ctx.fillRect(-size / 2, -size / 2, size, size);
+          // Se houver imagens, renderizar uma delas
+          if (uploadedImages.length > 0) {
+            const imageIndex = i % uploadedImages.length;
+            const img = uploadedImages[imageIndex];
+            if (img && img.complete) {
+              ctx.drawImage(img, -size / 2, -size / 2, size, size);
+            }
+          } else {
+            // Gradiente para os quadrados (sem imagem)
+            const grad = ctx.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
+            grad.addColorStop(0, "#D4A574");
+            grad.addColorStop(0.5, "#C4915C");
+            grad.addColorStop(1, "#A4692C");
+            ctx.fillStyle = grad;
+            ctx.fillRect(-size / 2, -size / 2, size, size);
+          }
 
           ctx.strokeStyle = "#E8D5B7";
           ctx.lineWidth = 2;
@@ -200,17 +210,35 @@ export default function Home() {
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [style, complexity, speed, isAnimating]);
+  }, [style, complexity, speed, isAnimating, uploadedImages]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
+    const files = e.target.files;
+    if (!files) return;
+
+    const newImages: HTMLImageElement[] = [];
+    let loadedCount = 0;
+    const filesToLoad = Math.min(files.length, 5 - uploadedImages.length);
+
+    Array.from(files).slice(0, filesToLoad).forEach((file) => {
       const reader = new FileReader();
       reader.onload = (event) => {
-        setUploadedImage(event.target?.result as string);
+        const img = new Image();
+        img.onload = () => {
+          newImages.push(img);
+          loadedCount++;
+          if (loadedCount === filesToLoad) {
+            setUploadedImages([...uploadedImages, ...newImages]);
+          }
+        };
+        img.src = event.target?.result as string;
       };
       reader.readAsDataURL(file);
-    }
+    });
+  };
+
+  const removeImage = (index: number) => {
+    setUploadedImages(uploadedImages.filter((_, i) => i !== index));
   };
 
   const handleExport = (format: string) => {
@@ -370,11 +398,31 @@ export default function Home() {
               <input
                 type="file"
                 accept="image/*"
+                multiple
                 onChange={handleImageUpload}
                 className="w-full text-[#B8956A] file:bg-[#D4A574] file:text-[#0f0d0a] file:border-0 file:rounded file:px-3 file:py-2 file:cursor-pointer"
               />
-              {uploadedImage && (
-                <div className="mt-3 text-xs text-[#B8956A]">✓ Imagem carregada</div>
+              {uploadedImages.length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <div className="text-xs text-[#B8956A]">✓ {uploadedImages.length}/5 imagem(ns)</div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {uploadedImages.map((img, idx) => (
+                      <div key={idx} className="relative group">
+                        <img
+                          src={img.src}
+                          alt={`Imagem ${idx + 1}`}
+                          className="w-full h-16 object-cover rounded border border-[#D4A574]/30"
+                        />
+                        <button
+                          onClick={() => removeImage(idx)}
+                          className="absolute top-0 right-0 bg-red-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center opacity-0 group-hover:opacity-100 transition"
+                        >
+                          x
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 
