@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useGallery } from "@/hooks/useGallery";
 import { ArtworkGallery } from "@/components/ArtworkGallery";
 import { exportAsOBJ, exportAsGLB } from "@/utils/exporters";
+import { useImageProcessor } from "@/hooks/useImageProcessor";
+import { ImageUploadPanel } from "@/components/ImageUploadPanel";
+import * as imageAlgorithms from "@/utils/imageAlgorithms";
 
 export default function Home() {
   const auth = useAuth({});
@@ -21,6 +24,8 @@ export default function Home() {
   const animationFrameRef = useRef<number | undefined>(undefined);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const { artworks, saveArtwork, deleteArtwork, exportAsJSON } = useGallery();
+  const { imageData, isProcessing, processImage, clearImage } = useImageProcessor();
+  const [useImageAsBase, setUseImageAsBase] = useState(false);
 
   // Gerar arte generativa
   useEffect(() => {
@@ -41,19 +46,31 @@ export default function Home() {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       // Desenhar padrão baseado no estilo
-      if (style === "flowfield") {
-        for (let i = 0; i < complexity; i++) {
-          const x = Math.random() * canvas.width;
-          const y = Math.random() * canvas.height;
-          const angle = Math.sin(x * 0.01 + time * speed * 0.1) * Math.PI;
-          const length = 20 + Math.sin(y * 0.01 + time * speed * 0.1) * 10;
+      const algorithmConfig = {
+        imageData: (useImageAsBase && imageData) ? imageData : undefined,
+        complexity,
+        speed,
+        time,
+        canvas,
+      };
 
-          ctx.strokeStyle = "#D4A574";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
-          ctx.stroke();
+      if (style === "flowfield") {
+        if (useImageAsBase && imageData) {
+          imageAlgorithms.drawImageFlowField(algorithmConfig, ctx);
+        } else {
+          for (let i = 0; i < complexity; i++) {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height;
+            const angle = Math.sin(x * 0.01 + time * speed * 0.1) * Math.PI;
+            const length = 20 + Math.sin(y * 0.01 + time * speed * 0.1) * 10;
+
+            ctx.strokeStyle = "#D4A574";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + Math.cos(angle) * length, y + Math.sin(angle) * length);
+            ctx.stroke();
+          }
         }
       } else if (style === "particles") {
         for (let i = 0; i < complexity / 2; i++) {
@@ -349,18 +366,29 @@ export default function Home() {
             </div>
 
             {/* Upload Image */}
-            <div className="bg-black/40 backdrop-blur-md rounded-xl border border-[#D4A574]/20 p-6">
-              <label className="text-sm font-semibold text-[#D4A574] mb-3 block">Enviar Imagem</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="w-full text-[#B8956A] file:bg-[#D4A574] file:text-[#0f0d0a] file:border-0 file:rounded file:px-3 file:py-2 file:cursor-pointer"
-              />
-              {uploadedImage && (
-                <div className="mt-3 text-xs text-[#B8956A]">✓ Imagem carregada</div>
-              )}
-            </div>
+            <ImageUploadPanel
+              imageData={imageData}
+              isProcessing={isProcessing}
+              onFileSelect={(file) => processImage(file)}
+              onClear={clearImage}
+            />
+
+            {/* Use Image as Base */}
+            {imageData && (
+              <div className="bg-black/40 backdrop-blur-md rounded-xl border border-[#D4A574]/20 p-6">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={useImageAsBase}
+                    onChange={(e) => setUseImageAsBase(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#D4A574]"
+                  />
+                  <span className="text-sm font-semibold text-[#D4A574]">
+                    Usar imagem como base
+                  </span>
+                </label>
+              </div>
+            )}
 
             {/* Export Buttons */}
             <div className="bg-black/40 backdrop-blur-md rounded-xl border border-[#D4A574]/20 p-6 space-y-2">
