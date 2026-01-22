@@ -153,20 +153,36 @@ export default function Home() {
           ctx.stroke();
         }
       } else if (style === "floatingSquares") {
-        // Quadrados flutuantes com imagem
-        const squareCount = Math.floor(complexity / 10);
+        // Quadrados flutuantes com lógica exponencial
+        const canvasArea = canvas.width * canvas.height;
+        const targetCoverage = 0.7;
+        const targetArea = canvasArea * targetCoverage;
+        const avgSize = 40 + Math.sin(time * speed * 0.1) * 20;
+        const avgSquareArea = avgSize * avgSize;
+        const optimalSquares = Math.floor(targetArea / avgSquareArea);
+        const growthFactor = 1.01;
+        let squareCount = Math.min(optimalSquares, complexity * Math.pow(growthFactor, time * 0.05));
+        squareCount = Math.floor(squareCount);
 
         for (let i = 0; i < squareCount; i++) {
           const x = (Math.sin(i * 0.5 + time * speed * 0.05) * 0.5 + 0.5) * canvas.width;
           const y = (Math.cos(i * 0.5 + time * speed * 0.05) * 0.5 + 0.5) * canvas.height;
-          const size = 30 + Math.sin(time * speed * 0.1 + i) * 15;
+          const size = 40 + Math.sin(time * speed * 0.1 + i) * 20;
           const rotation = time * speed * 0.05 + i;
 
           ctx.save();
           ctx.translate(x, y);
           ctx.rotate(rotation);
 
-          ctx.strokeStyle = "#D4A574";
+          // Gradiente para os quadrados
+          const grad = ctx.createLinearGradient(-size / 2, -size / 2, size / 2, size / 2);
+          grad.addColorStop(0, "#D4A574");
+          grad.addColorStop(0.5, "#C4915C");
+          grad.addColorStop(1, "#A4692C");
+          ctx.fillStyle = grad;
+          ctx.fillRect(-size / 2, -size / 2, size, size);
+
+          ctx.strokeStyle = "#E8D5B7";
           ctx.lineWidth = 2;
           ctx.strokeRect(-size / 2, -size / 2, size, size);
 
