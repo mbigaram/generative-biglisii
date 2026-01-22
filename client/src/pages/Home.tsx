@@ -2,8 +2,11 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Zap, Play, Pause, RotateCcw } from "lucide-react";
+import { Download, Zap, Play, Pause, RotateCcw, Image as ImageIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useGallery } from "@/hooks/useGallery";
+import { ArtworkGallery } from "@/components/ArtworkGallery";
+import { exportAsOBJ, exportAsGLB } from "@/utils/exporters";
 
 export default function Home() {
   const auth = useAuth({});
@@ -16,6 +19,8 @@ export default function Home() {
   const [speed, setSpeed] = useState(5);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const animationFrameRef = useRef<number | undefined>(undefined);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const { artworks, saveArtwork, deleteArtwork, exportAsJSON } = useGallery();
 
   // Gerar arte generativa
   useEffect(() => {
@@ -214,6 +219,19 @@ export default function Home() {
       link.href = url;
       link.click();
       URL.revokeObjectURL(url);
+    } else if (format === "obj") {
+      exportAsOBJ(canvasRef.current, "generative-biglis.obj");
+    } else if (format === "glb") {
+      exportAsGLB(canvasRef.current, "generative-biglis.glb");
+    }
+  };
+
+  const handleSaveToGallery = () => {
+    if (!canvasRef.current) return;
+    const title = prompt("Nome da obra:", `${style} - ${new Date().toLocaleString()}`);
+    if (title) {
+      saveArtwork(canvasRef.current, style, complexity, speed, title);
+      alert("Obra salva na galeria!");
     }
   };
 
@@ -369,18 +387,32 @@ export default function Home() {
                 MP4 (6seg)
               </Button>
               <Button
-                variant="outline"
-                className="w-full border-[#D4A574]/30 text-[#D4A574] hover:bg-[#D4A574]/10"
-                disabled
+                onClick={() => handleExport("obj")}
+                className="w-full bg-[#7a5a3a] hover:bg-[#6a4a2a] text-[#E8D5B7]"
               >
-                OBJ (em breve)
+                <Download className="w-4 h-4 mr-2" />
+                OBJ
               </Button>
               <Button
+                onClick={() => handleExport("glb")}
+                className="w-full bg-[#6a4a2a] hover:bg-[#5a3a1a] text-[#E8D5B7]"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                GLB
+              </Button>
+              <Button
+                onClick={handleSaveToGallery}
+                className="w-full bg-[#D4A574]/30 hover:bg-[#D4A574]/40 text-[#D4A574] border border-[#D4A574]/50"
+              >
+                <ImageIcon className="w-4 h-4 mr-2" />
+                Salvar na Galeria
+              </Button>
+              <Button
+                onClick={() => setGalleryOpen(true)}
                 variant="outline"
                 className="w-full border-[#D4A574]/30 text-[#D4A574] hover:bg-[#D4A574]/10"
-                disabled
               >
-                GLB (em breve)
+                Ver Galeria ({artworks.length})
               </Button>
             </div>
           </div>
@@ -393,6 +425,15 @@ export default function Home() {
           © 2024 Generative Biglis. Criando arte generativa com algoritmos avançados.
         </div>
       </footer>
+
+      {/* Gallery Modal */}
+      <ArtworkGallery
+        artworks={artworks}
+        onDelete={deleteArtwork}
+        onExportJSON={exportAsJSON}
+        isOpen={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+      />
     </div>
   );
 }
